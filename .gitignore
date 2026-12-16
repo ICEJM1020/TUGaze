@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.env
+*.log
+
+# Tooling caches
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# PyTorch
+*.pt
+*.pth
+*.ckpt
+*.onnx
+wandb/
+lightning_logs/
+
+# Docs
+Docs/
