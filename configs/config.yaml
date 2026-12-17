@@ -1,0 +1,22 @@
+# TUGaze Pilot Anchor (OFAT base config, framework doc §6)
+# stage2=moments + stage3=gru_open (Gaussian, residual, 2D NLL) + stage4=bayesian_shared_bias
+defaults:
+  - dataset: lund2013
+  - degradation: none
+  - stage1: gaussian_2d
+  - calibrator: none
+  - stage2: moments
+  - stage3: gru_open
+  - stage4: bayesian_shared_bias
+  - baseline: null
+  - eval: standard_regime
+  - _self_
+
+seed: 0
+run:
+  root: runs
+  exp_id: pilot_anchor
+  ckpt_dir: ${run.root}/${run.exp_id}/ckpt
+hydra:
+  run:
+    dir: ${run.root}/${run.exp_id}/${now:%Y%m%d_%H%M%S}

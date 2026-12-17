@@ -1,0 +1,4 @@
+name: deepsets            # weighted DeepSets, relative-to-centroid particle encoding
+num_particles: 64         # prefix-slice from cache for N in {16, 32, 64}
+hidden: 128
+pooling: [mean, max, std]

@@ -1,0 +1,5 @@
+name: bayesian_shared_bias  # Pilot anchor: dkf_floor math, shared subject bias Sigma_b
+mode: shared_bias           # product | discriminative | shared_bias | combined
+gamma: 0.0                  # damping for discriminative p0 correction
+sigma_b: oof                # estimate from train OOF folds (subject_bias.py)
+min_ind_var: 0.3            # floor for independent components after Sigma_b removal

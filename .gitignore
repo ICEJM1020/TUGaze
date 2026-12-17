@@ -23,5 +23,19 @@ venv/
 wandb/
 lightning_logs/
 
+# VS Code
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+
 # Docs
 Docs/
+probes/
+
+# AGENTS
+AGENTS.md
+.skills/
+.agents/
+# Generated artifacts
+cache/
+runs/

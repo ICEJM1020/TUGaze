@@ -1,0 +1,6 @@
+name: gaussian_2d
+backbone: resnet18_dual
+head: heteroscedastic_gaussian_2d
+loss: nll                 # nll | beta_nll
+beta: 0.5
+min_std: 0.01

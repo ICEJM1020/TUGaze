@@ -1,0 +1,2 @@
+name: dgtn_switch         # DGTN-style multimodal switching filter
+shared_bias_correction: false

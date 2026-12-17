@@ -1,0 +1,2 @@
+name: eve_gru_det         # EVE-style deterministic GRU smoother
+hidden: 64

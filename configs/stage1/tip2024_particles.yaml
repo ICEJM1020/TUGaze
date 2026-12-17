@@ -1,0 +1,8 @@
+name: tip2024_particles
+backbone: resnet18_dual
+head: tip2024_latent_particle
+latent_dim: 64
+n_particles_train: 16     # 16/32 train; 64 at inference cache
+n_particles_cache: 64
+lambda_kl: 1.0
+lambda_align: 0.1

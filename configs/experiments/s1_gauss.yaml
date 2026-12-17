@@ -1,0 +1,21 @@
+# S1-Gauss: heteroscedastic full-2x2-Cholesky Gaussian head, 2D NLL (anchor)
+dataset:
+  name: eyediap
+  cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
+model:
+  head: gaussian_2d
+  feat_dim: 512
+  pretrained: true
+  head_geom_dim: 12
+  head_kwargs: {out_scale: 15.0, min_std: 0.05, max_std: 30.0}
+loss:
+  beta: 0.0            # set 0.5 for beta-NLL ablation
+train:
+  epochs: 20
+  batch_size: 128
+  lr: 0.0003
+  weight_decay: 0.0005
+  amp: true
+  num_workers: 8
+  cov_warmup_epochs: 2   # freeze covariance branch while mu converges
+run_dir: runs/s1_gauss

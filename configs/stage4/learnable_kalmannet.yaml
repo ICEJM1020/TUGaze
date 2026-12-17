@@ -1,0 +1,4 @@
+name: learnable_kalmannet   # Route 4.2 lightweight KalmanNet-style fusion
+use_conflict_features: true # [mu_q - mu_theta, mahalanobis, kl, logdet diff]
+train_mode: two_stage_oof   # two_stage_oof | end_to_end
+lambda_aux_prior: 0.1

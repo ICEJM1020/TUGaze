@@ -1,0 +1,5 @@
+name: lund2013
+root: null            # path to annotated_data dir; set via CLI dataset.root=...
+fps: 60               # resampled from 500 Hz (EVE-like)
+horizontal_only: true # pilot probe uses yaw axis only
+screen: {w_cm: 47.4, h_cm: 29.7, w_px: 1680, h_px: 1050, view_dist_cm: 65.0}

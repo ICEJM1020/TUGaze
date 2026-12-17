@@ -1,0 +1,3 @@
+name: mc_dropout
+base: gaussian_2d
+n_forward: 20             # epistemic decomposition via M stochastic forwards

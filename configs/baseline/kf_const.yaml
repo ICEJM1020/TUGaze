@@ -1,0 +1,2 @@
+name: kf_const            # constant-noise Kalman filter
+process_noise: 1.0        # tuned on train pool

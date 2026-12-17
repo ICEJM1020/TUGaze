@@ -1,0 +1,5 @@
+name: eve
+root: null
+fps: 60                  # basler; resample to 30 for cross-fps comparisons
+split: official          # official train/val/test; K=4 subject-disjoint OOF inside train
+oof_folds: 4

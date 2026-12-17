@@ -1,0 +1,19 @@
+# S1-Det: deterministic dual-stream ResNet-18 baseline (spatial accuracy ceiling)
+dataset:
+  name: eyediap
+  cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
+model:
+  head: det
+  feat_dim: 512
+  pretrained: true
+  head_geom_dim: 12
+  head_kwargs: {out_scale: 15.0}   # output in ~cm scale (init near label magnitude)
+loss: {}
+train:
+  epochs: 20
+  batch_size: 128
+  lr: 0.0003
+  weight_decay: 0.0005
+  amp: true
+  num_workers: 8
+run_dir: runs/s1_det

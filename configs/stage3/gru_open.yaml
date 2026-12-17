@@ -1,0 +1,5 @@
+name: gru_open            # Pilot anchor: causal GRU prior, open-loop
+hidden: 64
+anchor: last_mean_residual   # absolute | last_mean_residual | inv_var_weighted_residual
+output_head: gaussian_2d     # gaussian_2d | student_t_2d | gmm2 | particle
+loss: nll

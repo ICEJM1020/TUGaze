@@ -1,0 +1,58 @@
+"""Stage 1 head/loss smoke tests: shapes, SPD, TIP2024 latent loss wiring (bug-1 regression)."""
+import torch
+
+from tugaze.stage1.model import Stage1Model
+from tugaze.stage1.losses import eds_triplet_loss, pnmse_loss, prior_kl_loss
+
+B = 4
+
+
+def _inputs():
+    g = torch.Generator().manual_seed(0)
+    return (torch.randn(B, 3, 112, 112, generator=g),
+            torch.randn(B, 3, 112, 112, generator=g),
+            torch.randn(B, 3, 224, 224, generator=g),
+            torch.randn(B, 12, generator=g))
+
+
+def test_det_head_shapes():
+    m = Stage1Model(head="det", pretrained=False)
+    dist = m(*_inputs())
+    assert dist.mu.shape == (B, 2)
+
+
+def test_gauss_head_spd():
+    m = Stage1Model(head="gaussian_2d", pretrained=False)
+    dist = m(*_inputs())
+    eigs = torch.linalg.eigvalsh(dist.cov())
+    assert (eigs > 0).all() and torch.isfinite(dist.log_det()).all()
+    tr = dist.trace().sqrt()
+    assert (tr >= 0.05).all() and (tr <= 60.0).all()   # bounded std (min/max)
+
+
+def test_tip24_particles_and_latent():
+    m = Stage1Model(head="tip2024_particles", pretrained=False, num_particles=16,
+                    head_kwargs={"latent_dim": 64})
+    dist, mu_z, logvar_z = m(*_inputs())
+    assert dist.particles.shape == (B, 16, 2)
+    assert mu_z.shape == (B, 64) and logvar_z.shape == (B, 64)
+    y = torch.randn(B, 2)
+    for loss in (pnmse_loss(dist.particles, y, logvar_z),
+                 prior_kl_loss(mu_z, logvar_z),
+                 eds_triplet_loss(mu_z, logvar_z, y, margin=0.2)):
+        assert loss.ndim == 0 and torch.isfinite(loss)
+
+
+def test_pnmse_uses_full_latent_dims():
+    """Bug-1 regression: every latent dim must influence sigma_g.
+
+    Perturbing ANY logvar dim (not just the first two) must change the loss.
+    """
+    g = torch.Generator().manual_seed(1)
+    particles = torch.randn(8, 4, 2, generator=g)
+    y = torch.randn(8, 2, generator=g)
+    logvar = torch.zeros(8, 64)
+    base = pnmse_loss(particles, y, logvar)
+    for dim in (0, 1, 2, 33, 63):
+        lv = logvar.clone(); lv[:, dim] = 1.0
+        assert not torch.isclose(pnmse_loss(particles, y, lv), base), f"dim {dim} ignored"

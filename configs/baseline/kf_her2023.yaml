@@ -1,0 +1,3 @@
+name: kf_her2023          # uncertainty-weighted KF (Her et al. TIP 2023)
+process_noise: 1.0
+shared_bias_correction: false

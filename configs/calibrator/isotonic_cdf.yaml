@@ -1,0 +1,3 @@
+name: isotonic_cdf        # Zheng et al. CVPR 2026 monotone quantile calibration
+fit_on: oof
+axis: principal

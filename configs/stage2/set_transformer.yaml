@@ -1,0 +1,4 @@
+name: set_transformer     # ISAB + PMA
+num_particles: 32
+num_inds: 16
+hidden: 128

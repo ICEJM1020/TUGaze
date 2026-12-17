@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tugaze"
+version = "0.1.0"
+description = "TUGaze: uncertainty-aware temporal probabilistic gaze estimation framework (Stage 1-4)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch",
+    "numpy",
+    "h5py",
+    "scipy",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+hydra = ["hydra-core"]   # config tree is hydra-compatible; optional until installed
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

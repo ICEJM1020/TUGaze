@@ -1,0 +1,2 @@
+name: moments_kin         # + dt-normalized kinematics [dmu/dt, d2mu/dt2, dlogdet/dt, dtr/dt]
+kinematics: true

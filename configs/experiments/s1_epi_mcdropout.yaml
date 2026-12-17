@@ -1,0 +1,25 @@
+# S1-Epi: S1-Gauss backbone with dropout + MC Dropout (M=16) at eval
+# Train with this config (dropout on), eval via:
+#   python scripts/03_eval_stage1.py --config <this> --fold F \
+#     --mcdropout-of runs/s1_epi/foldF/seed0/ckpt/best.pt
+dataset:
+  name: eyediap
+  cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
+model:
+  head: gaussian_2d
+  feat_dim: 512
+  pretrained: true
+  head_geom_dim: 12
+  dropout: 0.1
+  head_kwargs: {out_scale: 15.0, min_std: 0.05, max_std: 30.0}
+loss:
+  beta: 0.0
+train:
+  epochs: 20
+  batch_size: 128
+  lr: 0.0003
+  weight_decay: 0.0005
+  amp: true
+  num_workers: 8
+  cov_warmup_epochs: 2
+run_dir: runs/s1_epi

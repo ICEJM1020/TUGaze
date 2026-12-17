@@ -1,0 +1,8 @@
+name: transformer_open
+hidden: 128
+layers: 4
+heads: 4
+pos: rope
+anchor: last_mean_residual
+output_head: gaussian_2d
+loss: nll

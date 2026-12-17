@@ -1,0 +1,2 @@
+name: moments             # 5D [mu_x, mu_y, log sx, log sy, atanh(rho)]
+kinematics: false

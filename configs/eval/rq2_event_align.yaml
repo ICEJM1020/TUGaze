@@ -1,0 +1,4 @@
+name: rq2_event_align
+events: [saccade_onset, degradation_onset, degradation_offset]
+window: [-10, 15]             # frames relative to event (dt = 0)
+ci: 0.95

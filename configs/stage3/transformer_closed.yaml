@@ -1,0 +1,10 @@
+name: transformer_closed  # closed-loop autoregressive, TBTT + scheduled sampling
+hidden: 128
+layers: 4
+heads: 4
+tbtt_steps: 32
+teacher_forcing_prob: 0.0
+anchor: last_mean_residual
+output_head: gaussian_2d
+loss: nll
+rollout_consistency_lambda: 0.0

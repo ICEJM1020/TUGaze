@@ -1,0 +1,5 @@
+name: eyediap
+root: null
+fps: 30
+subjects_2d_screen: 14   # CS/DS target subset, excludes p12/p13 (floating ball)
+k_fold: 4                # subject-disjoint 4-fold CV (4/4/3/3)

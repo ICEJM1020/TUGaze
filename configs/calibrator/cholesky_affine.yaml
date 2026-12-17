@@ -1,0 +1,2 @@
+name: cholesky_affine     # 2x2 Cholesky affine scaling
+fit_on: oof

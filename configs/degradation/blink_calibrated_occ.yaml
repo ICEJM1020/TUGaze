@@ -1,0 +1,18 @@
+calibration:
+  len_median_frames: 6.0
+  len_median_ms: 100.0
+  len_p05: 1.0
+  len_p95: 73.0
+  n_episodes: 61
+  note: episode_len clamped to 50-300ms; raw p95 inflated by long tracker losses
+episode_len:
+- 3
+- 18
+len_range:
+- 3
+- 13
+occ_rate: 0.011
+severity_levels:
+- 8.0
+- 40.0
+tag: blink_calibrated_occ
