@@ -8,6 +8,7 @@ Cache layout per sequence file:
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
 from pathlib import Path
 
 import cv2
@@ -27,17 +28,22 @@ def _decode(jpeg: np.ndarray) -> np.ndarray:
 class FrameCacheDataset(Dataset):
     """Random access over preprocessed frames across many sequence files."""
 
-    def __init__(self, files: list[str | Path], augment: bool = False, seed: int = 0):
+    def __init__(self, files: list[str | Path], augment: bool = False, seed: int = 0,
+                 max_open: int = 32, frame_stride: int = 0):
         self.files = [str(f) for f in files]
         self.augment = augment
         self._rng = np.random.default_rng(seed)
-        self._handles: dict[str, h5py.File] = {}
+        self._handles: OrderedDict[str, h5py.File] = OrderedDict()
+        self._max_open = max_open
         self.index = []                     # (file_id, frame_idx)
         for fid, f in enumerate(self.files):
             with h5py.File(f, "r") as h:
                 n = h["labels/pog_cm"].shape[0]
                 valid = np.asarray(h["labels/valid_mask"])
-            for t in np.flatnonzero(valid):
+            idx = np.flatnonzero(valid)
+            if frame_stride > 0:            # temporal downsampling (training only)
+                idx = idx[::frame_stride]
+            for t in idx:
                 self.index.append((fid, int(t)))
 
     def __len__(self):
@@ -45,8 +51,13 @@ class FrameCacheDataset(Dataset):
 
     def _h(self, fid: int) -> h5py.File:
         f = self.files[fid]
-        if f not in self._handles:
+        if f in self._handles:
+            self._handles.move_to_end(f)
+        else:
             self._handles[f] = h5py.File(f, "r")
+            if len(self._handles) > self._max_open:      # LRU evict (EVE: thousands of shards)
+                _, old = self._handles.popitem(last=False)
+                old.close()
         return self._handles[f]
 
     def _photometric(self, img: np.ndarray) -> np.ndarray:
@@ -72,6 +83,8 @@ class FrameCacheDataset(Dataset):
         out["angle_deg"] = torch.from_numpy(np.asarray(labels["angle_deg"][t], np.float32))
         if "head_geom" in labels:
             out["head_geom"] = torch.from_numpy(np.asarray(labels["head_geom"][t], np.float32))
+        if "regime_id" in labels:
+            out["regime_id"] = int(labels["regime_id"][t])
         out["subject"] = str(h.attrs["subject"])
         out["frame_idx"] = int(labels["frame_idx"][t])
         out["file"] = self.files[fid]

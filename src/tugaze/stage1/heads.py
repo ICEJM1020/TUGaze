@@ -1,9 +1,10 @@
 """Stage 1 probabilistic output heads (framework doc §4.2)."""
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
 from tugaze.core.distributions import GazeDistribution, moments_from_particles
 from tugaze.math.spd2d import raw_to_cholesky
@@ -41,12 +42,12 @@ class HeteroscedasticGaussian2DHead(BaseProbHead):
     def forward(self, h, num_particles=None):
         mu = self.mu_head(h) * self.out_scale
         raw = self.cov_head(h)
-        # bound softplus outputs to [min_std, max_std]
-        max_raw = self.max_std - self.min_std
+        # clamp raw so softplus(a)+min_std lands in [min_std, max_std]; bound L_10 too
+        a_max = math.log(math.expm1(self.max_std - self.min_std))
         raw = torch.stack([
-            F.softplus(raw[..., 0]).clamp(max=max_raw),
-            raw[..., 1],
-            F.softplus(raw[..., 2]).clamp(max=max_raw),
+            raw[..., 0].clamp(max=a_max),
+            raw[..., 1].clamp(-self.max_std, self.max_std),
+            raw[..., 2].clamp(max=a_max),
         ], dim=-1)
         L = raw_to_cholesky(raw, min_std=self.min_std)
         return GazeDistribution(mu=mu, cov_tril=L)

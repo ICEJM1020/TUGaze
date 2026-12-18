@@ -36,11 +36,12 @@ def main():
     train_subj = train_subj[:-1]
 
     cache_root = cfg["dataset"]["cache_root"]
+    stride = cfg["dataset"].get("frame_stride", 0)          # 0 = no downsampling
     train_ds = FrameCacheDataset(files_for_subjects(cache_root, train_subj),
-                                 augment=True, seed=args.seed)
+                                 augment=True, seed=args.seed, frame_stride=stride)
     val_ds = FrameCacheDataset(files_for_subjects(cache_root, val_subj))
-    print(f"fold {args.fold}: train {len(train_subj)} subj / {len(train_ds)} frames, "
-          f"val {val_subj} / {len(val_ds)} frames, test (held out) {test_subj}")
+    print(f"fold {args.fold}: train {len(train_subj)} subj / {len(train_ds)} frames "
+          f"(stride={stride or 1}), val {val_subj} / {len(val_ds)} frames, test (held out) {test_subj}")
 
     tcfg = cfg["train"]
     run_dir = Path(args.run_dir or cfg["run_dir"]) / f"fold{args.fold}" / f"seed{args.seed}"

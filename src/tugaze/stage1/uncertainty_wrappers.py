@@ -41,7 +41,7 @@ class MCDropoutWrapper(nn.Module):
                 m.train()
         with torch.no_grad():
             dists = [self.model(*inputs) for _ in range(self.n_forward)]
-        return _stack_forwards(dists)
+        return _stack_forwards([d[0] if isinstance(d, tuple) else d for d in dists])
 
 
 class DeepEnsembleWrapper(nn.Module):
@@ -53,4 +53,4 @@ class DeepEnsembleWrapper(nn.Module):
     def forward(self, *inputs) -> GazeDistribution:
         with torch.no_grad():
             dists = [m(*inputs) for m in self.members]
-        return _stack_forwards(dists)
+        return _stack_forwards([d[0] if isinstance(d, tuple) else d for d in dists])

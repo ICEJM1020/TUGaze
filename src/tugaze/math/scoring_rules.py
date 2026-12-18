@@ -6,23 +6,31 @@ import torch
 from tugaze.math import spd2d
 
 
+def _f32(*tensors):
+    """Upcast fp16/bf16 to fp32 (probability math must not run in half precision)."""
+    return tuple(t.float() if t.dtype in (torch.float16, torch.bfloat16) else t for t in tensors)
+
+
 def gaussian_2d_nll(y: torch.Tensor, mu: torch.Tensor, cov_tril: torch.Tensor) -> torch.Tensor:
     """Per-sample 2D Gaussian negative log-likelihood.
 
     y: (..., 2), mu: (..., 2), cov_tril: (..., 2, 2). Returns (...).
     """
+    y, mu, cov_tril = _f32(y, mu, cov_tril)
     log_det = spd2d.log_det_from_cholesky(cov_tril)
     maha = spd2d.mahalanobis_sq(y - mu, cov_tril)
     return 0.5 * (spd2d.gaussian_log_det_const() + log_det + maha)
 
 
 def beta_nll(y: torch.Tensor, mu: torch.Tensor, cov_tril: torch.Tensor, beta: float = 0.5) -> torch.Tensor:
-    """beta-NLL: NLL weighted by det(Sigma)^beta (Seitzer et al. 2022).
+    """beta-NLL: NLL weighted by det(Sigma)^(beta/2) (Seitzer et al. 2022).
 
     Fixes gradient suppression of high-uncertainty samples. Weight is detached.
+    The beta/2 exponent matches the 1D sigma^{2*beta} scaling in 2D
+    (det ~ sigma^4), so beta keeps its 1D meaning.
     """
     nll = gaussian_2d_nll(y, mu, cov_tril)
-    weight = torch.exp(spd2d.log_det_from_cholesky(cov_tril)).pow(beta).detach()
+    weight = torch.exp(spd2d.log_det_from_cholesky(_f32(cov_tril)[0])).pow(beta / 2).detach()
     return nll * weight
 
 
@@ -64,5 +72,5 @@ def kde_nll(particles: torch.Tensor, y: torch.Tensor,
     h2 = bandwidth.pow(2).unsqueeze(-1)                      # (..., 1)
     logp = -0.5 * (particles - y.unsqueeze(-2)).pow(2).sum(-1) / h2 \
         - torch.log(2.0 * torch.pi * h2)                     # (..., N)
-    dens = (w * logp.exp()).sum(-1).clamp_min(1e-300)
-    return -dens.log()
+    logw_safe = torch.log(w.clamp_min(torch.finfo(logp.dtype).tiny))
+    return -torch.logsumexp(logp + logw_safe, dim=-1)

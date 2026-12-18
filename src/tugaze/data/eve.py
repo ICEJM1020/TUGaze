@@ -43,16 +43,19 @@ def load_step_annotations(step_dir: Path, camera: str = "basler") -> dict:
         rp, rp_v = get("right_p")
         hr, hr_v = get("head_rvec")
         ht, _ = get("head_tvec")
-        fl, _ = get("facial_landmarks")
+        lo, _ = get("left_o")
+        ro, _ = get("right_o")
     cm_per_px = np.array([SCREEN_W_CM / SCREEN_W_PX, SCREEN_H_CM / SCREEN_H_PX])
     center_px = np.array([SCREEN_W_PX / 2, SCREEN_H_PX / 2])
+    # 12-dim geometry: [head_rvec(3), head_tvec(3), left_o(3), right_o(3)]
+    head_geom = np.concatenate([hr.reshape(-1, 3), ht.reshape(-1, 3), lo, ro], axis=1)
     out = {
         "pog_cm": ((pog - center_px) * cm_per_px * [1.0, -1.0]).astype(np.float32),
         # *_g_tobii: 2D gaze angles (rad) per eye; store binocular mean as (pitch, yaw) deg
         "angle_deg": np.degrees(0.5 * (lg + rg)).astype(np.float32),
         "valid_mask": pog_v & lg_v & rg_v,
         "blink_mask": ~(lp_v & rp_v),                   # pupil lost on both eyes
-        "head_rvec": hr, "head_tvec": ht, "landmarks": fl,
+        "head_geom": head_geom.astype(np.float32),
         "fps": FPS[camera],
     }
     return out

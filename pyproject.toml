@@ -9,11 +9,12 @@ description = "TUGaze: uncertainty-aware temporal probabilistic gaze estimation 
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "torch",
-    "numpy",
-    "h5py",
-    "scipy",
-    "pyyaml",
+    "torch>=2.2",        # torch.amp device API
+    "numpy>=2.0",        # np.trapezoid
+    "h5py>=3.8",
+    "scipy>=1.10",
+    "pyyaml>=6.0",
+    "opencv-python>=4.8",
 ]
 
 [project.optional-dependencies]

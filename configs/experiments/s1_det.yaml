@@ -2,6 +2,7 @@
 dataset:
   name: eyediap
   cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
+  frame_stride: 10    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
 model:
   head: det
   feat_dim: 512
@@ -16,4 +17,4 @@ train:
   weight_decay: 0.0005
   amp: true
   num_workers: 8
-run_dir: runs/s1_det
+run_dir: runs/s1_det_stride10

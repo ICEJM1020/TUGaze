@@ -32,6 +32,7 @@ def energy_loss(dist: GazeDistribution, y: torch.Tensor) -> torch.Tensor:
 
 def prior_kl_loss(mu_z: torch.Tensor, logvar_z: torch.Tensor) -> torch.Tensor:
     """KL(q(z|I) || N(0, I)) for diagonal latent Gaussian."""
+    mu_z, logvar_z = mu_z.float(), logvar_z.float()
     logvar_z = logvar_z.clamp(-20.0, 10.0)
     return 0.5 * (logvar_z.exp() + mu_z.pow(2) - 1.0 - logvar_z).sum(-1).mean()
 
@@ -42,6 +43,7 @@ def pnmse_loss(sample_preds: torch.Tensor, labels: torch.Tensor,
     """Probabilistic-annotation NMSE. NOTE (bug fix): logvar_z is the FULL
     latent log-variance (B, D); sigma_g averages over ALL D dims.
     sample_preds: (B, N, 2) or (N, B, 2) particles."""
+    sample_preds, labels, logvar_z = sample_preds.float(), labels.float(), logvar_z.float()
     if sample_preds.shape[0] != labels.shape[0]:
         sample_preds = sample_preds.permute(1, 0, 2)            # -> (B, N, 2)
     noise = torch.randn(num_annotation_samples, *labels.shape,
@@ -66,6 +68,7 @@ def eds_triplet_loss(mu_z: torch.Tensor, logvar_z: torch.Tensor,
     Vectorized mining: anchor i, random positive j, negative k = nearest to j
     among points farther from i than j is.
     """
+    mu_z, logvar_z, labels = mu_z.float(), logvar_z.float(), labels.float()
     lv = logvar_z.clamp(-20.0, 10.0)
     B = labels.shape[0]
     if B < 3:

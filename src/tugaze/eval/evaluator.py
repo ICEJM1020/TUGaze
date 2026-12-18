@@ -45,11 +45,14 @@ def evaluate_frames(records: dict) -> dict:
     per_subject = {s: _group_metrics(records, subjects == s) for s in np.unique(subjects)}
 
     def _sd_over_subjects(key):
-        vals = np.array([m[key] for m in per_subject.values() if m.get("n", 0) > 0])
+        vals = np.array([m[key] for m in per_subject.values()
+                         if m.get("n", 0) > 0 and key in m], dtype=float)
+        vals = vals[np.isfinite(vals)]
         return {"mean": float(vals.mean()), "sd": float(vals.std(ddof=1)) if len(vals) > 1 else 0.0,
                 "n_subjects": len(vals)}
 
-    overall = {k: _sd_over_subjects(k) for k in ("mae", "rmse", "nll", "cov90")}
+    overall = {k: _sd_over_subjects(k)
+               for k in ("mae", "rmse", "nll", "cov90", "cpe", "ece_2d", "spearman")}
     per_regime = {}
     for r in np.unique(regimes):
         name = REGIME_NAMES[r] if 0 <= r < len(REGIME_NAMES) else f"regime_{r}"

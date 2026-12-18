@@ -30,6 +30,25 @@ def test_gauss_head_spd():
     assert (tr >= 0.05).all() and (tr <= 60.0).all()   # bounded std (min/max)
 
 
+def test_gauss_head_std_bounds_exact():
+    """Min std must reach min_std (not softplus(0)+min_std), and L10 must be clamped."""
+    head = Stage1Model(head="gaussian_2d", pretrained=False,
+                       head_kwargs={"min_std": 0.05, "max_std": 30.0}).head
+    h = torch.zeros(3, 512)
+    with torch.no_grad():
+        for p in head.parameters():
+            p.zero_()
+        head.cov_head.bias[:] = torch.tensor([-100.0, 50.0, -100.0])
+        L = head(h).cov_tril
+        assert torch.allclose(L[0, 0, 0], torch.tensor(0.05), atol=1e-3)   # true min_std floor
+        assert torch.allclose(L[0, 1, 1], torch.tensor(0.05), atol=1e-3)
+        assert L[0, 1, 0].item() == 30.0                                    # L10 clamped
+        head.cov_head.bias[:] = torch.tensor([100.0, -50.0, 100.0])
+        L = head(h).cov_tril
+        assert L[0, 0, 0].item() <= 30.0 and L[0, 1, 1].item() <= 30.0      # diag clamped
+        assert L[0, 1, 0].item() == -30.0
+
+
 def test_tip24_particles_and_latent():
     m = Stage1Model(head="tip2024_particles", pretrained=False, num_particles=16,
                     head_kwargs={"latent_dim": 64})
@@ -41,6 +60,23 @@ def test_tip24_particles_and_latent():
                  prior_kl_loss(mu_z, logvar_z),
                  eds_triplet_loss(mu_z, logvar_z, y, margin=0.2)):
         assert loss.ndim == 0 and torch.isfinite(loss)
+
+
+def test_kde_nll_finite_on_outliers():
+    """KDE-NLL must stay finite in fp32 even for far-outlier labels (logsumexp)."""
+    from tugaze.math.scoring_rules import kde_nll
+    particles = torch.randn(4, 16, 2) * 0.1
+    y = torch.full((4, 2), 1e6)                       # extreme outlier
+    nll = kde_nll(particles, y)
+    assert torch.isfinite(nll).all()
+
+
+def test_fp16_moments_upcast():
+    """moments_from_particles must accept fp16 (AMP) without cholesky failure."""
+    from tugaze.core.distributions import moments_from_particles
+    mu, L = moments_from_particles(torch.randn(4, 16, 2, dtype=torch.float16))
+    assert mu.dtype == torch.float32 and L.dtype == torch.float32
+    assert (torch.linalg.eigvalsh(L @ L.mT) > 0).all()
 
 
 def test_pnmse_uses_full_latent_dims():

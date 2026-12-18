@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Phase 1.2: train + eval all four Stage 1 variants on all 4 folds.
 # Usage: bash scripts/run_phase12.sh [folds, e.g. "0 1 2 3"]  (GPU 0 by default; set CUDA_VISIBLE_DEVICES)
+
+export CUDA_VISIBLE_DEVICES=1
+
 set -euo pipefail
 PY=/home/zxc/miniconda/envs/gaze/bin/python
 FOLDS=${1:-"0 1 2 3"}

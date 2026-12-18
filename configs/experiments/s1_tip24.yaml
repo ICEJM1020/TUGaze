@@ -2,12 +2,13 @@
 dataset:
   name: eyediap
   cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
+  frame_stride: 10    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
 model:
   head: tip2024_particles
   feat_dim: 512
   pretrained: true
   head_geom_dim: 12
-  num_particles: 32        # train N=32; eval caches N=64
+  num_particles: 50        # train N=32; eval caches N=64
   num_particles_cache: 64
   head_kwargs: {latent_dim: 64, out_scale: 15.0}
 loss:
@@ -16,7 +17,7 @@ loss:
   num_annotation_samples: 8
   lambda_kl: 0.001         # scan {1e-4, 5e-4, 1e-3}
   lambda_align: 0.01       # scan {0, 1e-2, 1e-1}
-  triplet_margin: 0.2
+  triplet_margin: 1.0
 train:
   epochs: 20
   batch_size: 128
@@ -24,4 +25,4 @@ train:
   weight_decay: 0.0005
   amp: true
   num_workers: 8
-run_dir: runs/s1_tip24
+run_dir: runs/s1_tip24_stride10

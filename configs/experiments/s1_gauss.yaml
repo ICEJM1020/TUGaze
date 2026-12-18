@@ -2,6 +2,7 @@
 dataset:
   name: eyediap
   cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
+  frame_stride: 10    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
 model:
   head: gaussian_2d
   feat_dim: 512
@@ -18,4 +19,4 @@ train:
   amp: true
   num_workers: 8
   cov_warmup_epochs: 2   # freeze covariance branch while mu converges
-run_dir: runs/s1_gauss
+run_dir: runs/s1_gauss_stride10

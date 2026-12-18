@@ -77,7 +77,8 @@ def load_session_annotations(session_dir: Path) -> dict:
     eye_3d_rgb[nz, 0:3] = (R_ext @ eye_3d_rgb[nz, 0:3].T).T + T_ext
     eye_3d_rgb[nz, 3:6] = (R_ext @ eye_3d_rgb[nz, 3:6].T).T + T_ext
     head_t_rgb = (R_ext @ head[:, 10:13].T).T + T_ext
-    head_R_rgb = R_ext @ head[:, 1:10].reshape(-1, 3, 3) @ R_ext.T
+    # change of basis for the head orientation (head->camera map): R' = R_ext @ R
+    head_R_rgb = np.matmul(R_ext, head[:, 1:10].reshape(-1, 3, 3))
     target_3d_rgb = (R_ext @ tgt[:, 3:6].T).T + T_ext
     gs_path = GAZE_STATE_ROOT / session_dir.name / "gaze_state.txt"
     gaze_state = None

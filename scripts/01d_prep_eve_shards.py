@@ -57,6 +57,7 @@ def dump_step(step_dir: Path, subject: str, camera: str, out_root: Path) -> str:
         lb = f.create_group("labels")
         lb.create_dataset("pog_cm", data=ann["pog_cm"])
         lb.create_dataset("angle_deg", data=ann["angle_deg"])
+        lb.create_dataset("head_geom", data=ann["head_geom"])
         lb.create_dataset("regime_id", data=regime.astype(np.uint8))
         lb.create_dataset("valid_mask", data=ann["valid_mask"])
         lb.create_dataset("frame_idx", data=np.arange(T))

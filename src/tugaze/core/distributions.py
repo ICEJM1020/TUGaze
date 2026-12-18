@@ -79,17 +79,23 @@ def moments_from_particles(
     """Weighted empirical mean (..., 2) and regularized covariance Cholesky (..., 2, 2).
 
     Covariance is regularized with eps * I before the Cholesky factorization.
+    fp16 inputs are upcast: cuSOLVER has no fp16 Cholesky (AMP-safe).
     """
-    if logw is None:
-        w = torch.full_like(particles[..., 0], 1.0 / particles.shape[-2])
-    else:
-        w = torch.softmax(logw, dim=-1)
-    mu = (w.unsqueeze(-1) * particles).sum(dim=-2)
-    diff = particles - mu.unsqueeze(-2)
-    cov = (w.unsqueeze(-1) * diff).transpose(-1, -2) @ diff
-    eye = torch.eye(2, dtype=cov.dtype, device=cov.device)
-    cov = cov + eps * eye
-    return mu, torch.linalg.cholesky(cov)
+    # autocast would re-cast the covariance matmul back to fp16 (cuSOLVER has
+    # no fp16 Cholesky), so compute moments with autocast explicitly disabled
+    with torch.autocast(device_type=particles.device.type, enabled=False):
+        particles = particles.float()
+        logw = logw.float() if logw is not None else None
+        if logw is None:
+            w = torch.full_like(particles[..., 0], 1.0 / particles.shape[-2])
+        else:
+            w = torch.softmax(logw, dim=-1)
+        mu = (w.unsqueeze(-1) * particles).sum(dim=-2)
+        diff = particles - mu.unsqueeze(-2)
+        cov = (w.unsqueeze(-1) * diff).transpose(-1, -2) @ diff
+        eye = torch.eye(2, dtype=cov.dtype, device=cov.device)
+        cov = cov + eps * eye
+        return mu, torch.linalg.cholesky(cov)
 
 
 def replace_moments(dist: GazeDistribution, mu: torch.Tensor, cov_tril: torch.Tensor) -> GazeDistribution:

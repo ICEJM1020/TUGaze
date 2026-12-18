@@ -58,7 +58,9 @@ class Stage1Trainer:
             loss_eds = eds_triplet_loss(mu_z, logvar_z, y, margin=lcfg.get("triplet_margin", 0.2))
             total = (loss_task + lcfg.get("lambda_kl", 1e-3) * loss_kl
                      + lcfg.get("lambda_align", 0.0) * loss_eds)
+            nll = nll_loss(dist, y)          # for ckpt selection / monitoring
             metrics.update(task=float(loss_task), kl=float(loss_kl), eds=float(loss_eds),
+                           nll=float(nll),
                            z_std=float(logvar_z.exp().sqrt().mean()),
                            p_std=float(dist.particles.std(dim=1).mean()))
         else:
@@ -73,27 +75,29 @@ class Stage1Trainer:
         metrics.update(total=float(total), mae=float(mae))
         return total, metrics
 
-    def _run_epoch(self, loader, train: bool):
+    def _run_epoch(self, loader, train: bool, step_log=None):
         self.model.train(train)
         sums, n = {}, 0
-        torch.set_grad_enabled(train)
-        for batch in loader:
-            inputs = _batch_inputs(batch, self.device)
-            y = batch["pog_cm"].to(self.device)
-            with torch.amp.autocast("cuda", enabled=self.cfg["train"].get("amp", True)):
-                out = self.model(*inputs)
-                loss, metrics = self._losses(out, y)
-            if train:
-                self.opt.zero_grad(set_to_none=True)
-                self.scaler.scale(loss).backward()
-                self.scaler.unscale_(self.opt)
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), 5.0)
-                self.scaler.step(self.opt)
-                self.scaler.update()
-            bs = len(y)
-            for k, v in metrics.items():
-                sums[k] = sums.get(k, 0.0) + v * bs
-            n += bs
+        with torch.set_grad_enabled(train):
+            for i, batch in enumerate(loader):
+                inputs = _batch_inputs(batch, self.device)
+                y = batch["pog_cm"].to(self.device)
+                with torch.amp.autocast("cuda", enabled=self.cfg["train"].get("amp", True)):
+                    out = self.model(*inputs)
+                loss, metrics = self._losses(out, y)   # losses upcast internally (fp16-safe)
+                if train:
+                    self.opt.zero_grad(set_to_none=True)
+                    self.scaler.scale(loss).backward()
+                    self.scaler.unscale_(self.opt)
+                    torch.nn.utils.clip_grad_norm_(self.model.parameters(), 5.0)
+                    self.scaler.step(self.opt)
+                    self.scaler.update()
+                bs = len(y)
+                for k, v in metrics.items():
+                    sums[k] = sums.get(k, 0.0) + v * bs
+                n += bs
+                if step_log is not None and i % 50 == 0:
+                    step_log(metrics)
         return {k: v / n for k, v in sums.items()}
 
     def _set_cov_frozen(self, frozen: bool):
@@ -103,18 +107,33 @@ class Stage1Trainer:
                 p.requires_grad = not frozen
 
     def fit(self, train_loader, val_loader):
+        from torch.utils.tensorboard import SummaryWriter
         cfg, tcfg = self.cfg, self.cfg["train"]
         run_dir = Path(cfg["run_dir"])
         run_dir.mkdir(parents=True, exist_ok=True)
         metrics_path = run_dir / "metrics.jsonl"
+        writer = SummaryWriter(run_dir / "tb")
         warm = tcfg.get("cov_warmup_epochs", 0)
         best = float("inf")
+        step = 0
         for epoch in range(1, tcfg["epochs"] + 1):
             self._set_cov_frozen(epoch <= warm)
             t0 = time.time()
-            tr = self._run_epoch(train_loader, train=True)
+
+            def step_log(m, _epoch=epoch):
+                nonlocal step
+                step += 50
+                writer.add_scalar("batch/total", m["total"], step)
+                writer.add_scalar("batch/mae", m["mae"], step)
+
+            tr = self._run_epoch(train_loader, train=True, step_log=step_log)
             va = self._run_epoch(val_loader, train=False)
             self.sched.step()
+            for k, v in tr.items():
+                writer.add_scalar(f"train/{k}", v, epoch)
+            for k, v in va.items():
+                writer.add_scalar(f"val/{k}", v, epoch)
+            writer.add_scalar("lr", self.opt.param_groups[0]["lr"], epoch)
             row = {"epoch": epoch, "secs": round(time.time() - t0, 1),
                    **{f"train_{k}": v for k, v in tr.items()},
                    **{f"val_{k}": v for k, v in va.items()}}
@@ -124,6 +143,8 @@ class Stage1Trainer:
             crit = va.get("nll", va["mae"]) if self.model.head_name != "det" else va["mae"]
             if crit < best:
                 best = crit
+                writer.add_scalar("best/val_crit", crit, epoch)
                 save_checkpoint(run_dir / "ckpt" / "best.pt", model=self.model,
                                 optimizer=self.opt, epoch=epoch, config=cfg, metrics=va)
+        writer.close()
         return best
