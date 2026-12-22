@@ -28,6 +28,23 @@ def energy_loss(dist: GazeDistribution, y: torch.Tensor) -> torch.Tensor:
     return energy_score(dist.particles, y).mean()
 
 
+def ranking_loss(dist: GazeDistribution, y: torch.Tensor,
+                 err_margin: float = 0.1, var_margin: float = 0.0) -> torch.Tensor:
+    """Level-3 (Proposal §9.2): error-variance ranking regularizer.
+
+    For pairs with clearly different errors (|e_i - e_j| > err_margin), require
+    the predicted trace(Σ) ordering to match: relu(var_margin - (v_i - v_j) * sign(e_i - e_j)).
+    Errors are detached — only the variance branch is shaped.
+    """
+    err = torch.linalg.norm(dist.mu - y, dim=-1).detach()      # (B,)
+    var = dist.trace()                                          # (B,)
+    dij = err.unsqueeze(0) - err.unsqueeze(1)                   # (B, B)
+    vij = var.unsqueeze(0) - var.unsqueeze(1)
+    mask = dij.abs() > err_margin
+    viol = torch.relu(var_margin - vij * torch.sign(dij))
+    return (viol * mask).sum() / mask.sum().clamp_min(1.0)
+
+
 # ---------------- TIP2024 latent losses (ported, bug-fixed) ----------------
 
 def prior_kl_loss(mu_z: torch.Tensor, logvar_z: torch.Tensor) -> torch.Tensor:

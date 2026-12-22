@@ -19,10 +19,11 @@ import h5py
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tugaze.core.paths import data_path
 from tugaze.core.regimes import annotate_regimes
 from tugaze.data import eyediap as ed
 
-OUT_ROOT = Path("/home/zxc/Workspace/Data/GazeEst/processed/eyediap")
+OUT_ROOT = data_path("processed_root") / "eyediap"
 JPEG_Q = 95
 
 

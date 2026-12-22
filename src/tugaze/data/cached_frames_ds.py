@@ -17,6 +17,8 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from tugaze.data.degradations import DegradationConfig, apply_degradation
+
 _IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _IMAGENET_STD = np.array([0.229, 0.224, 0.225], np.float32)
 
@@ -29,9 +31,11 @@ class FrameCacheDataset(Dataset):
     """Random access over preprocessed frames across many sequence files."""
 
     def __init__(self, files: list[str | Path], augment: bool = False, seed: int = 0,
-                 max_open: int = 32, frame_stride: int = 0):
+                 max_open: int = 32, frame_stride: int = 0, degrade_prob: float = 0.0):
         self.files = [str(f) for f in files]
         self.augment = augment
+        self.degrade_prob = degrade_prob
+        self._deg_cfg = DegradationConfig()
         self._rng = np.random.default_rng(seed)
         self._handles: OrderedDict[str, h5py.File] = OrderedDict()
         self._max_open = max_open
@@ -70,9 +74,15 @@ class FrameCacheDataset(Dataset):
     def __getitem__(self, i: int) -> dict:
         fid, t = self.index[i]
         h = self._h(fid)
+        imgs = {k: _decode(np.asarray(h[f"imgs/{k}"][t]))
+                for k in ("left_eye", "right_eye", "face")}
+        if self.degrade_prob > 0 and self._rng.random() < self.degrade_prob:
+            # Level-2 (Proposal §9.2): label-preserving degradation, blink-calibrated
+            deg_type = int(self._rng.integers(1, 3))
+            severity = int(self._rng.integers(1, 4))
+            imgs = apply_degradation(imgs, deg_type, severity, self._rng, self._deg_cfg)
         out = {}
-        for k in ("left_eye", "right_eye", "face"):
-            img = _decode(np.asarray(h[f"imgs/{k}"][t]))
+        for k, img in imgs.items():
             if self.augment:
                 img = self._photometric(img)
             img = img[..., ::-1].astype(np.float32) / 255.0     # BGR->RGB

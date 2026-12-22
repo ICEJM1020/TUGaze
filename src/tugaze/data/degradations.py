@@ -23,10 +23,11 @@ class DegradationConfig:
     occ_rate: float = 1 / 90            # per-frame occlusion episode onset prob
     illum_rate: float = 1 / 120         # per-frame illumination episode onset prob
     episode_len: tuple = DEFAULT_EPISODE_LEN
-    single_eye_prob: float = 0.4        # else both eyes
+    single_eye_prob: float = 0.2        # else both eyes (stronger signal loss)
     blur_prob: float = 0.3              # motion blur instead of mask
     blur_kernel: tuple = (5, 15)
     occ_scale: tuple = (0.5, 0.9)       # mask size as fraction of eye crop
+    face_eye_band: tuple = (0.25, 0.55)  # eye band in normalized face crop (fraction of H)
     gamma_range: tuple = (0.6, 1.4)
     gain_range: tuple = (0.8, 1.2)
 
@@ -87,14 +88,19 @@ class DegradationEpisodeScheduler:
 
 def apply_occlusion(imgs: dict, rng: np.random.Generator, cfg: DegradationConfig,
                     severity: int) -> dict:
-    """Mask one/both eye crops (or motion-blur them); face and labels untouched."""
+    """Mask one/both eye crops (or motion-blur them), AND the matching eye band
+    in the face crop — occluding only the eye crops leaks the cue through the
+    face stream. Labels untouched."""
     out = dict(imgs)
     eyes = ["left_eye", "right_eye"]
     if rng.random() < cfg.single_eye_prob:
         eyes = [eyes[rng.integers(0, 2)]]
+    # in the face crop the subject faces the camera: subject-left eye is on image right
+    band_x = {"left_eye": (0.5, 1.0), "right_eye": (0.0, 0.5)}
     for k in eyes:
         img = out[k].copy()
-        if rng.random() < cfg.blur_prob:
+        use_blur = rng.random() < cfg.blur_prob
+        if use_blur:
             ksize = int(rng.integers(cfg.blur_kernel[0], cfg.blur_kernel[1] + 1)) | 1
             img = cv2.GaussianBlur(img, (ksize, ksize), 0)
         else:
@@ -104,6 +110,18 @@ def apply_occlusion(imgs: dict, rng: np.random.Generator, cfg: DegradationConfig
             y, x = int(rng.uniform(0, max(1, h - mh))), int(rng.uniform(0, max(1, w - mw)))
             img[y:y + mh, x:x + mw] = np.uint8(rng.integers(0, 40))  # dark patch
         out[k] = img
+
+    face = out["face"].copy()
+    fh, fw = face.shape[:2]
+    y0, y1 = int(cfg.face_eye_band[0] * fh), int(cfg.face_eye_band[1] * fh)
+    for k in eyes:
+        xa, xb = band_x[k]
+        x0, x1 = int(xa * fw), int(xb * fw)
+        if use_blur:
+            face[y0:y1, x0:x1] = cv2.GaussianBlur(face[y0:y1, x0:x1], (15, 15), 0)
+        else:
+            face[y0:y1, x0:x1] = np.uint8(rng.integers(0, 40))
+    out["face"] = face
     return out
 
 

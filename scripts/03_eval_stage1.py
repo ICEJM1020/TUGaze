@@ -26,10 +26,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def build_model(cfg_model: dict, dropout: float | None = None) -> Stage1Model:
     return Stage1Model(
-        head=cfg_model["head"], feat_dim=cfg_model.get("feat_dim", 512),
+        head=cfg_model["head"], feat_dim=cfg_model.get("feat_dim", 256),
         pretrained=False,
         head_geom_dim=cfg_model.get("head_geom_dim", 12),
         dropout=cfg_model.get("dropout", 0.0) if dropout is None else dropout,
+        backbone=cfg_model.get("backbone", "resnet18"),
         head_kwargs=cfg_model.get("head_kwargs"),
         num_particles=cfg_model.get("num_particles_cache", 64))
 
@@ -72,7 +73,10 @@ def main():
     cfg = yaml.safe_load(Path(args.config).read_text())
     device = "cuda"
     splits = json.loads((ROOT / "splits" / f"{cfg['dataset']['name']}_splits.json").read_text())
-    test_subj = splits["folds"][args.fold]["test_subjects"]
+    if "folds" in splits:
+        test_subj = splits["folds"][args.fold]["test_subjects"]
+    else:                                                    # EVE official protocol
+        test_subj = splits["splits"]["val"] if args.fold == -1 else splits["splits"]["test"]
     ds = FrameCacheDataset(files_for_subjects(cfg["dataset"]["cache_root"], test_subj))
     loader = DataLoader(ds, batch_size=128, shuffle=False,
                         num_workers=8, pin_memory=True)

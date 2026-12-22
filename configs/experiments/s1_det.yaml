@@ -2,10 +2,10 @@
 dataset:
   name: eyediap
   cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
-  frame_stride: 10    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
+  frame_stride: 5    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
 model:
   head: det
-  feat_dim: 512
+  feat_dim: 256
   pretrained: true
   head_geom_dim: 12
   head_kwargs: {out_scale: 15.0}   # output in ~cm scale (init near label magnitude)

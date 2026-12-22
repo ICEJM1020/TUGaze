@@ -34,6 +34,11 @@ def test_apply_degradation_shapes_and_labels():
     assert all(out[k].shape == imgs[k].shape and out[k].dtype == np.uint8 for k in imgs)
     assert not np.array_equal(out["left_eye"], imgs["left_eye"]) or \
            not np.array_equal(out["right_eye"], imgs["right_eye"])
+    # occlusion must also hit the face crop's eye band (no cue leakage)
+    fh = imgs["face"].shape[0]
+    band = slice(int(0.25 * fh), int(0.55 * fh))
+    assert not np.array_equal(out["face"][band], imgs["face"][band])
+    assert np.array_equal(out["face"][: int(0.2 * fh)], imgs["face"][: int(0.2 * fh)])
     out2 = apply_degradation(imgs, 2, 2, np.random.default_rng(1), DegradationConfig())
     assert all(not np.array_equal(out2[k], imgs[k]) for k in imgs)  # illum touches all
     assert apply_degradation(imgs, 0, 0, np.random.default_rng(1), DegradationConfig()) is imgs

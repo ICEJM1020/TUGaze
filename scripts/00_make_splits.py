@@ -14,7 +14,11 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-EVE_ROOT = Path("/home/zxc/Workspace/Data/GazeEst/EVE/eve_dataset")
+import sys
+sys.path.insert(0, str(ROOT / "src"))
+from tugaze.core.paths import data_path
+
+EVE_ROOT = data_path("eve_raw")
 
 # EYEDIAP: 16 participants; p12/p13 recorded floating-target sessions only.
 EYEDIAP_2D_SCREEN_SUBJECTS = [f"p{i}" for i in range(1, 17) if i not in (12, 13)]

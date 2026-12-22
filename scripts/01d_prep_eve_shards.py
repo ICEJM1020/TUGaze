@@ -12,10 +12,11 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from tugaze.core.paths import data_path
 from tugaze.core.regimes import annotate_regimes
 from tugaze.data import eve as ev
 
-OUT_ROOT = Path("/home/zxc/Workspace/Data/GazeEst/processed/eve")
+OUT_ROOT = data_path("processed_root") / "eve"
 JPEG_Q = 95
 import cv2
 

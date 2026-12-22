@@ -2,10 +2,10 @@
 dataset:
   name: eyediap
   cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eyediap
-  frame_stride: 10    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
+  frame_stride: 5    # 0 = no downsampling; e.g. 10 keeps every 10th train frame
 model:
   head: tip2024_particles
-  feat_dim: 512
+  feat_dim: 256
   pretrained: true
   head_geom_dim: 12
   num_particles: 50        # train N=32; eval caches N=64

@@ -25,6 +25,7 @@ def _group_metrics(rec: dict, sel: np.ndarray) -> dict:
         "mae": float(err.mean()),
         "rmse": float(np.sqrt((err ** 2).mean())),
         "nll": float(nll.mean()),
+        "var_mean": float(var.mean()),      # mean tr(Sigma); Gate-2 uses blink/fixation ratio
         "cov90": float((maha <= cal.chi2.ppf(0.9, df=2)).mean()),
         "cpe": cal.cpe(maha) if n >= 20 else float("nan"),
         "ece_2d": cal.ece_2d(maha) if n >= 20 else float("nan"),

@@ -24,8 +24,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-DATA_ROOT = Path("/home/zxc/Workspace/Data/GazeEst/EYEDIAP/EYEDIAP/Data")
-GAZE_STATE_ROOT = Path("/home/zxc/Workspace/Data/GazeEst/EYEDIAP/EYEDIAP/Annotations/GazeState/GazeStateExport/Data")
+from tugaze.core.paths import data_path
+
+
+def _data_root() -> Path:          # lazy: configs/config.yaml -> paths
+    return data_path("eyediap_raw")
+
+
+def _gazestate_root() -> Path:
+    return data_path("eyediap_gazestate")
 
 VGA_FPS = 25.0
 NEW_FOCAL, NEW_DISTANCE = 960.0, 600.0     # GazeHub virtual camera (mm)
@@ -80,7 +87,7 @@ def load_session_annotations(session_dir: Path) -> dict:
     # change of basis for the head orientation (head->camera map): R' = R_ext @ R
     head_R_rgb = np.matmul(R_ext, head[:, 1:10].reshape(-1, 3, 3))
     target_3d_rgb = (R_ext @ tgt[:, 3:6].T).T + T_ext
-    gs_path = GAZE_STATE_ROOT / session_dir.name / "gaze_state.txt"
+    gs_path = _gazestate_root() / session_dir.name / "gaze_state.txt"
     gaze_state = None
     if gs_path.exists():
         rows = [l.split() for l in gs_path.read_text().splitlines() if l.split()]
@@ -103,7 +110,7 @@ def list_sessions(subject: str, targets=("CS", "DS")) -> list[Path]:
     """subject like 'p1' -> session dirs for the given target types (excl. FT)."""
     pid = int(subject.lstrip("p"))
     out = []
-    for d in sorted(DATA_ROOT.glob(f"{pid}_*")):
+    for d in sorted(_data_root().glob(f"{pid}_*")):
         if any(f"_{t}_" in d.name for t in targets):
             out.append(d)
     return out
@@ -117,7 +124,7 @@ SCREEN_PX = (1680, 1050)                   # session target coords space (view_s
 def load_screen_calibration(path: Path | None = None) -> dict:
     """Official screen calibration: metric pixel size (m/px) + screen pose in
     camera frame. Screen point: P = R @ [px*kx, py*ky, 0] + T."""
-    path = path or (DATA_ROOT.parent / "Metadata" / "ScreenCalibration" / "screen_calibration.txt")
+    path = path or (_data_root().parent / "Metadata" / "ScreenCalibration" / "screen_calibration.txt")
     txt = path.read_text()
     kx = float(txt.split("[k_x]")[1].split("[k_y]")[0])
     ky = float(txt.split("[k_y]")[1].split("[R]")[0])

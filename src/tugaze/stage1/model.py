@@ -15,12 +15,13 @@ HEADS = {
 
 
 class Stage1Model(nn.Module):
-    def __init__(self, head: str = "gaussian_2d", feat_dim: int = 512, pretrained: bool = True,
-                 head_geom_dim: int = 12, dropout: float = 0.0,
+    def __init__(self, head: str = "gaussian_2d", feat_dim: int = 256, pretrained: bool = True,
+                 head_geom_dim: int = 12, dropout: float = 0.0, backbone: str = "resnet18",
                  head_kwargs: dict | None = None, num_particles: int = 32):
         super().__init__()
         self.backbone = DualStreamEyeFaceBackbone(feat_dim=feat_dim, pretrained=pretrained,
-                                                  head_geom_dim=head_geom_dim, dropout=dropout)
+                                                  head_geom_dim=head_geom_dim, dropout=dropout,
+                                                  arch=backbone)
         self.head = HEADS[head](feat_dim=feat_dim, **(head_kwargs or {}))
         self.head_name = head
         self.num_particles = num_particles

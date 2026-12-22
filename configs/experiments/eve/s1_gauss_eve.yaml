@@ -1,0 +1,25 @@
+# Phase 1.3: EVE main benchmark, best recipe transferred from EYEDIAP gates
+dataset:
+  name: eve
+  cache_root: /home/zxc/Workspace/Data/GazeEst/processed/eve
+  frame_stride: 0          # EVE is large; 0 = full rate (use --subjects-frac 0.2 for quick pass)
+model:
+  head: gaussian_2d
+  backbone: resnet18       # convnext_tiny | vit_b_16 for the backbone ablation
+  feat_dim: 256
+  pretrained: true
+  head_geom_dim: 12
+  head_kwargs: {out_scale: 15.0, min_std: 0.05, max_std: 30.0}
+loss:
+  beta: 0.0                # Level 1: 0.5
+  ranking_lambda: 0.0      # Level 3: e.g. 0.1
+train:
+  epochs: 10
+  batch_size: 128
+  lr: 0.0003
+  weight_decay: 0.0005
+  amp: true
+  num_workers: 8
+  cov_warmup_epochs: 1
+  degrade_prob: 0.0        # Level 2: 0.15-0.25
+run_dir: runs/eve_s1_gauss

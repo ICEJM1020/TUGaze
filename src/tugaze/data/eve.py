@@ -18,7 +18,8 @@ import cv2
 import h5py
 import numpy as np
 
-EVE_ROOT = Path("/home/zxc/Workspace/Data/GazeEst/EVE/eve_dataset")
+from tugaze.core.paths import data_path
+
 CAMERAS = ("basler", "webcam_c", "webcam_l", "webcam_r")
 FPS = {"basler": 60.0, "webcam_c": 30.0, "webcam_l": 30.0, "webcam_r": 30.0}
 # EVE screen: 1920x1080 px, 24" 16:9 (~53.1x29.9 cm). Raw *_PoG_tobii are in
@@ -27,7 +28,8 @@ SCREEN_W_CM, SCREEN_H_CM = 53.1, 29.9
 SCREEN_W_PX, SCREEN_H_PX = 1920, 1080
 
 
-def list_steps(subject: str, root: Path = EVE_ROOT) -> list[Path]:
+def list_steps(subject: str, root: Path | None = None) -> list[Path]:
+    root = root or data_path("eve_raw")
     return sorted(d for d in (root / subject).iterdir() if d.is_dir())
 
 

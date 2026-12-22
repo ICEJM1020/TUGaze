@@ -34,7 +34,7 @@ def test_gauss_head_std_bounds_exact():
     """Min std must reach min_std (not softplus(0)+min_std), and L10 must be clamped."""
     head = Stage1Model(head="gaussian_2d", pretrained=False,
                        head_kwargs={"min_std": 0.05, "max_std": 30.0}).head
-    h = torch.zeros(3, 512)
+    h = torch.zeros(3, 256)
     with torch.no_grad():
         for p in head.parameters():
             p.zero_()
@@ -77,6 +77,26 @@ def test_fp16_moments_upcast():
     mu, L = moments_from_particles(torch.randn(4, 16, 2, dtype=torch.float16))
     assert mu.dtype == torch.float32 and L.dtype == torch.float32
     assert (torch.linalg.eigvalsh(L @ L.mT) > 0).all()
+
+
+def test_backbone_variants():
+    """Phase 1.3 backbone ablation: convnext_tiny / vit_b_16 forward shapes."""
+    for arch in ("convnext_tiny", "vit_b_16"):
+        m = Stage1Model(head="det", pretrained=False, backbone=arch)
+        dist = m(*_inputs())
+        assert dist.mu.shape == (B, 2), arch
+
+
+def test_ranking_loss_ordering():
+    """Variance ordering must follow error ordering; zero loss when it does."""
+    from tugaze.core.distributions import GazeDistribution
+    from tugaze.stage1.losses import ranking_loss
+    y = torch.zeros(2, 2)
+    mu = torch.tensor([[0.0, 0.0], [2.0, 0.0]])               # errors 0 and 2
+    good = GazeDistribution(mu=mu, cov_tril=torch.stack([torch.eye(2) * 0.1, torch.eye(2) * 3.0]))
+    bad = GazeDistribution(mu=mu, cov_tril=torch.stack([torch.eye(2) * 3.0, torch.eye(2) * 0.1]))
+    assert ranking_loss(good, y, err_margin=0.5).item() == 0.0
+    assert ranking_loss(bad, y, err_margin=0.5).item() > 0.0
 
 
 def test_pnmse_uses_full_latent_dims():

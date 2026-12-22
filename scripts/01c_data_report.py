@@ -18,6 +18,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from tugaze.core.paths import data_path
 from tugaze.core.regimes import REGIME_NAMES
 from tugaze.data import degradations as dg
 
@@ -130,7 +131,7 @@ def regime_bar(stats: dict, out_png: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cache-root", default="/home/zxc/Workspace/Data/GazeEst/processed/eyediap")
+    ap.add_argument("--cache-root", default=str(data_path("processed_root") / "eyediap"))
     ap.add_argument("--out-dir", default=str(ROOT / "runs" / "data_report"))
     args = ap.parse_args()
     cache_root, out_dir = Path(args.cache_root), Path(args.out_dir)

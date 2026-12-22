@@ -14,9 +14,11 @@ from pathlib import Path
 import torch
 
 from tugaze.core.run_utils import get_logger, save_checkpoint
-from tugaze.stage1.heads import HeteroscedasticGaussian2DHead, TIP2024LatentParticleHead
+from tugaze.stage1.heads import (DeterministicHead, HeteroscedasticGaussian2DHead,
+                                 TIP2024LatentParticleHead)
 from tugaze.stage1.losses import (eds_triplet_loss, energy_loss, nll_loss,
-                                  particle_l2_loss, pnmse_loss, prior_kl_loss)
+                                  particle_l2_loss, pnmse_loss, prior_kl_loss,
+                                  ranking_loss)
 
 
 def _batch_inputs(batch, device):
@@ -71,6 +73,11 @@ class Stage1Trainer:
             else:  # deterministic
                 total = torch.nn.functional.smooth_l1_loss(dist.mu, y)
                 metrics.update(smooth_l1=float(total))
+        lam_rank = self.cfg["loss"].get("ranking_lambda", 0.0)
+        if lam_rank > 0 and not isinstance(head, DeterministicHead):
+            rank = ranking_loss(dist, y, err_margin=self.cfg["loss"].get("rank_err_margin", 0.1))
+            total = total + lam_rank * rank
+            metrics["rank"] = float(rank)
         mae = torch.linalg.norm(dist.mu - y, dim=-1).mean()
         metrics.update(total=float(total), mae=float(mae))
         return total, metrics
@@ -141,10 +148,13 @@ class Stage1Trainer:
                 f.write(json.dumps(row) + "\n")
             self.log.info(json.dumps(row))
             crit = va.get("nll", va["mae"]) if self.model.head_name != "det" else va["mae"]
-            if crit < best:
+            if crit < best and epoch > warm:     # never save best.pt during cov warm-up
                 best = crit
                 writer.add_scalar("best/val_crit", crit, epoch)
                 save_checkpoint(run_dir / "ckpt" / "best.pt", model=self.model,
                                 optimizer=self.opt, epoch=epoch, config=cfg, metrics=va)
+        if best == float("inf"):                 # epochs <= warm: save final epoch as fallback
+            save_checkpoint(run_dir / "ckpt" / "best.pt", model=self.model,
+                            optimizer=self.opt, epoch=tcfg["epochs"], config=cfg, metrics=va)
         writer.close()
         return best

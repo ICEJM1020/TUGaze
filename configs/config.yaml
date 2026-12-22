@@ -13,6 +13,16 @@ defaults:
   - _self_
 
 seed: 0
+
+# Central data-path registry — modules/scripts read these via tugaze.core.paths
+# (change here once; no hardcoded paths in the package).
+paths:
+  eyediap_raw: /home/zxc/Workspace/Data/GazeEst/EYEDIAP/EYEDIAP/Data
+  eyediap_gazestate: /home/zxc/Workspace/Data/GazeEst/EYEDIAP/EYEDIAP/Annotations/GazeState/GazeStateExport/Data
+  eve_raw: /home/zxc/Workspace/Data/GazeEst/EVE/eve_dataset
+  processed_root: /home/zxc/Workspace/Data/GazeEst/processed   # eyediap/ and eve/ under here
+  lund2013: /home/zxc/Workspace/Data/GazeEst/EyeMovementDetectorEvaluation/annotated_data
+
 run:
   root: runs
   exp_id: pilot_anchor
