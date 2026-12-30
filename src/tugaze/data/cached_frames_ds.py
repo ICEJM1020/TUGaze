@@ -71,19 +71,32 @@ class FrameCacheDataset(Dataset):
         lut = np.clip((np.linspace(0, 1, 256) ** gamma) * gain * 255, 0, 255).astype(np.uint8)
         return cv2.LUT(img, lut)
 
+    def _shift_scale(self, img: np.ndarray) -> np.ndarray:
+        """Light scale/translate jitter (suppresses identity/position memorization)."""
+        h, w = img.shape[:2]
+        s = float(self._rng.uniform(0.9, 1.1))
+        dx, dy = self._rng.uniform(-0.05, 0.05, 2) * np.array([w, h])
+        M = np.array([[s, 0, dx + w * (1 - s) / 2], [0, s, dy + h * (1 - s) / 2]],
+                     dtype=np.float32)
+        return cv2.warpAffine(img, M, (w, h), borderMode=cv2.BORDER_REFLECT_101)
+
     def __getitem__(self, i: int) -> dict:
         fid, t = self.index[i]
         h = self._h(fid)
         imgs = {k: _decode(np.asarray(h[f"imgs/{k}"][t]))
                 for k in ("left_eye", "right_eye", "face")}
+        synth_regime = None
         if self.degrade_prob > 0 and self._rng.random() < self.degrade_prob:
-            # Level-2 (Proposal §9.2): label-preserving degradation, blink-calibrated
-            deg_type = int(self._rng.integers(1, 3))
+            # Level-2 (Proposal §9.2): label-preserving degradation, blink-calibrated;
+            # 75% occlusion / 25% illumination (strong-occlusion tilt)
+            deg_type = 1 if self._rng.random() < 0.75 else 2
             severity = int(self._rng.integers(1, 4))
             imgs = apply_degradation(imgs, deg_type, severity, self._rng, self._deg_cfg)
+            synth_regime = 6 if deg_type == 1 else 7
         out = {}
         for k, img in imgs.items():
             if self.augment:
+                img = self._shift_scale(img)
                 img = self._photometric(img)
             img = img[..., ::-1].astype(np.float32) / 255.0     # BGR->RGB
             img = (img - _IMAGENET_MEAN) / _IMAGENET_STD
@@ -94,7 +107,8 @@ class FrameCacheDataset(Dataset):
         if "head_geom" in labels:
             out["head_geom"] = torch.from_numpy(np.asarray(labels["head_geom"][t], np.float32))
         if "regime_id" in labels:
-            out["regime_id"] = int(labels["regime_id"][t])
+            out["regime_id"] = synth_regime if synth_regime is not None \
+                else int(labels["regime_id"][t])
         out["subject"] = str(h.attrs["subject"])
         out["frame_idx"] = int(labels["frame_idx"][t])
         out["file"] = self.files[fid]

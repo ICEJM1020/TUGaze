@@ -17,4 +17,4 @@ train:
   weight_decay: 0.0005
   amp: true
   num_workers: 8
-run_dir: runs/s1_det_stride10
+run_dir: runs/s1_det

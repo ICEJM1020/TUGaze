@@ -97,30 +97,26 @@ def apply_occlusion(imgs: dict, rng: np.random.Generator, cfg: DegradationConfig
         eyes = [eyes[rng.integers(0, 2)]]
     # in the face crop the subject faces the camera: subject-left eye is on image right
     band_x = {"left_eye": (0.5, 1.0), "right_eye": (0.0, 0.5)}
+    face = out["face"].copy()
+    fh, fw = face.shape[:2]
+    y0, y1 = int(cfg.face_eye_band[0] * fh), int(cfg.face_eye_band[1] * fh)
     for k in eyes:
+        use_blur = rng.random() < cfg.blur_prob       # per-eye decision, shared with its band
         img = out[k].copy()
-        use_blur = rng.random() < cfg.blur_prob
+        xa, xb = band_x[k]
+        x0, x1 = int(xa * fw), int(xb * fw)
         if use_blur:
             ksize = int(rng.integers(cfg.blur_kernel[0], cfg.blur_kernel[1] + 1)) | 1
             img = cv2.GaussianBlur(img, (ksize, ksize), 0)
+            face[y0:y1, x0:x1] = cv2.GaussianBlur(face[y0:y1, x0:x1], (15, 15), 0)
         else:
             h, w = img.shape[:2]
             s = rng.uniform(*cfg.occ_scale) * (0.6 + 0.2 * severity)
             mh, mw = int(h * s), int(w * s)
             y, x = int(rng.uniform(0, max(1, h - mh))), int(rng.uniform(0, max(1, w - mw)))
             img[y:y + mh, x:x + mw] = np.uint8(rng.integers(0, 40))  # dark patch
-        out[k] = img
-
-    face = out["face"].copy()
-    fh, fw = face.shape[:2]
-    y0, y1 = int(cfg.face_eye_band[0] * fh), int(cfg.face_eye_band[1] * fh)
-    for k in eyes:
-        xa, xb = band_x[k]
-        x0, x1 = int(xa * fw), int(xb * fw)
-        if use_blur:
-            face[y0:y1, x0:x1] = cv2.GaussianBlur(face[y0:y1, x0:x1], (15, 15), 0)
-        else:
             face[y0:y1, x0:x1] = np.uint8(rng.integers(0, 40))
+        out[k] = img
     out["face"] = face
     return out
 

@@ -85,6 +85,7 @@ class Stage1Trainer:
     def _run_epoch(self, loader, train: bool, step_log=None):
         self.model.train(train)
         sums, n = {}, 0
+        eval_d2, eval_ldet, eval_err, eval_var = [], [], [], []
         with torch.set_grad_enabled(train):
             for i, batch in enumerate(loader):
                 inputs = _batch_inputs(batch, self.device)
@@ -99,13 +100,38 @@ class Stage1Trainer:
                     torch.nn.utils.clip_grad_norm_(self.model.parameters(), 5.0)
                     self.scaler.step(self.opt)
                     self.scaler.update()
+                elif not isinstance(self.model.head, DeterministicHead):
+                    dist = out[0] if isinstance(out, tuple) else out
+                    with torch.no_grad():
+                        z = torch.linalg.solve_triangular(
+                            dist.cov_tril.float(), (y - dist.mu.float()).unsqueeze(-1),
+                            upper=False).squeeze(-1)
+                        eval_d2.append(z.pow(2).sum(-1).cpu())
+                        eval_ldet.append(dist.log_det().float().cpu())
+                        eval_err.append(torch.linalg.norm(dist.mu.float() - y, dim=-1).cpu())
+                        eval_var.append(dist.trace().float().cpu())
                 bs = len(y)
                 for k, v in metrics.items():
                     sums[k] = sums.get(k, 0.0) + v * bs
                 n += bs
                 if step_log is not None and i % 50 == 0:
                     step_log(metrics)
-        return {k: v / n for k, v in sums.items()}
+        out_metrics = {k: v / n for k, v in sums.items()}
+        if eval_d2:
+            import math
+            import numpy as np
+            from scipy.stats import spearmanr
+            d2 = torch.cat(eval_d2).double().numpy()
+            ldet = torch.cat(eval_ldet).double().numpy()
+            err = torch.cat(eval_err).numpy()
+            var = torch.cat(eval_var).numpy()
+            # closed-form temperature calibration on the val set (tau^2 = E[d^2]/2)
+            tau2 = max(d2.mean() / 2.0, 1e-8)
+            nll_cal = 0.5 * (2 * math.log(2 * math.pi) + ldet + 2 * math.log(tau2)
+                             + d2 / tau2).mean()
+            out_metrics["nll_cal"] = float(nll_cal)
+            out_metrics["spearman"] = float(spearmanr(err, var).statistic)
+        return out_metrics
 
     def _set_cov_frozen(self, frozen: bool):
         head = self.model.head
@@ -147,7 +173,10 @@ class Stage1Trainer:
             with open(metrics_path, "a") as f:
                 f.write(json.dumps(row) + "\n")
             self.log.info(json.dumps(row))
-            crit = va.get("nll", va["mae"]) if self.model.head_name != "det" else va["mae"]
+            # select on calibration-adjusted val NLL (removes the global dispersion
+            # dof, so overconfident early epochs stop winning best.pt)
+            crit = va.get("nll_cal", va.get("nll", va["mae"])) \
+                if self.model.head_name != "det" else va["mae"]
             if crit < best and epoch > warm:     # never save best.pt during cov warm-up
                 best = crit
                 writer.add_scalar("best/val_crit", crit, epoch)

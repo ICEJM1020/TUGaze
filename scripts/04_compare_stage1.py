@@ -19,7 +19,7 @@ COLS = [("mae", "MAE_cm"), ("nll", "NLL"), ("cov90", "cov90"),
 def pool_subjects(eval_dir: Path) -> dict:
     """subject -> per-subject metric dict, merged across folds."""
     merged = {}
-    for e in sorted(eval_dir.glob("eval_fold*.json")):
+    for e in sorted(x for x in eval_dir.glob("eval_fold*.json") if "degraded" not in x.name):
         for subj, m in json.loads(e.read_text())["per_subject"].items():
             merged[subj] = m
     return merged

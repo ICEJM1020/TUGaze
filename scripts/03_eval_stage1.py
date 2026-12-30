@@ -18,43 +18,10 @@ from torch.utils.data import DataLoader
 from tugaze.data.cached_frames_ds import FrameCacheDataset, files_for_subjects
 from tugaze.eval.evaluator import evaluate_frames
 from tugaze.math import calibration_metrics as cal
-from tugaze.stage1.model import Stage1Model
+from tugaze.stage1.predict import build_model, predict
 from tugaze.stage1.uncertainty_wrappers import MCDropoutWrapper
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def build_model(cfg_model: dict, dropout: float | None = None) -> Stage1Model:
-    return Stage1Model(
-        head=cfg_model["head"], feat_dim=cfg_model.get("feat_dim", 256),
-        pretrained=False,
-        head_geom_dim=cfg_model.get("head_geom_dim", 12),
-        dropout=cfg_model.get("dropout", 0.0) if dropout is None else dropout,
-        backbone=cfg_model.get("backbone", "resnet18"),
-        head_kwargs=cfg_model.get("head_kwargs"),
-        num_particles=cfg_model.get("num_particles_cache", 64))
-
-
-def predict(model, loader, device):
-    outs = {"mu": [], "cov_tril": [], "aleatoric": [], "epistemic": [],
-            "pog_cm": [], "angle_deg": [], "regime": [], "subject": []}
-    with torch.no_grad():
-        for batch in loader:
-            inputs = (batch["left_eye"].to(device), batch["right_eye"].to(device),
-                      batch["face"].to(device),
-                      batch["head_geom"].to(device) if "head_geom" in batch else None)
-            out = model(*inputs)
-            dist = out[0] if isinstance(out, tuple) else out
-            outs["mu"].append(dist.mu.cpu().numpy())
-            outs["cov_tril"].append(dist.cov_tril.cpu().numpy())
-            if dist.aleatoric_cov_tril is not None:
-                outs["aleatoric"].append(dist.aleatoric_cov_tril.cpu().numpy())
-                outs["epistemic"].append(dist.epistemic_cov_tril.cpu().numpy())
-            outs["pog_cm"].append(batch["pog_cm"].numpy())
-            outs["angle_deg"].append(batch["angle_deg"].numpy())
-            outs["regime"].append(batch["regime_id"].numpy())
-            outs["subject"] += list(batch["subject"])
-    return {k: (np.concatenate(v) if v and k != "subject" else v) for k, v in outs.items()}
 
 
 def main():
@@ -66,6 +33,9 @@ def main():
     ap.add_argument("--mcdropout-of", default=None,
                     help="wrap the given ckpt with MC Dropout (M=16, dropout=0.1)")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--degrade-eval", action="store_true",
+                    help="inject synthetic occlusion/illumination on every frame "
+                         "(regime 6/7) for the G2 degradation gate")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -75,9 +45,13 @@ def main():
     splits = json.loads((ROOT / "splits" / f"{cfg['dataset']['name']}_splits.json").read_text())
     if "folds" in splits:
         test_subj = splits["folds"][args.fold]["test_subjects"]
+        ckpt_fold = args.fold
     else:                                                    # EVE official protocol
         test_subj = splits["splits"]["val"] if args.fold == -1 else splits["splits"]["test"]
-    ds = FrameCacheDataset(files_for_subjects(cfg["dataset"]["cache_root"], test_subj))
+        ckpt_fold = 0                                        # single main model
+    ds = FrameCacheDataset(files_for_subjects(cfg["dataset"]["cache_root"], test_subj),
+                           degrade_prob=1.0 if args.degrade_eval else 0.0,
+                           seed=args.seed)
     loader = DataLoader(ds, batch_size=128, shuffle=False,
                         num_workers=8, pin_memory=True)
 
@@ -88,7 +62,7 @@ def main():
         model = MCDropoutWrapper(base, n_forward=16).to(device)
     else:
         model = build_model(cfg["model"])
-        ckpt = args.ckpt or str(Path(cfg["run_dir"]) / f"fold{args.fold}" / f"seed{args.seed}"
+        ckpt = args.ckpt or str(Path(cfg["run_dir"]) / f"fold{ckpt_fold}" / f"seed{args.seed}"
                                   / "ckpt" / "best.pt")
         state = torch.load(ckpt, map_location="cpu", weights_only=False)
         model.load_state_dict(state["model"])
@@ -118,7 +92,16 @@ def main():
             "aleatoric": {"spearman": cal.spearman_rho(err_cm, ale_var), "ause": cal.ause(err_cm, ale_var)},
             "epistemic": {"spearman": cal.spearman_rho(err_cm, epi_var), "ause": cal.ause(err_cm, epi_var)},
         }
-    out_path = Path(args.out or Path(cfg["run_dir"]) / f"eval_fold{args.fold}.json")
+    if args.degrade_eval:
+        pr = summary["per_regime"]
+        occ = pr.get("occlusion_synth") or pr.get("illum_synth")
+        fix = pr.get("fixation")
+        if occ and fix and fix.get("var_mean"):
+            summary["g2_var_ratio"] = occ["var_mean"] / fix["var_mean"]
+            print(f"G2 tr(Sigma) degraded/fixation = {summary['g2_var_ratio']:.2f} "
+                  f"(gate: >= 2.0)")
+    suffix = "_degraded" if args.degrade_eval else ""
+    out_path = Path(args.out or Path(cfg["run_dir"]) / f"eval_fold{args.fold}{suffix}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, default=float))
     print(json.dumps({"overall": summary["overall"], "ause": summary["ause"],

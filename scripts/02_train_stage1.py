@@ -21,11 +21,15 @@ from tugaze.stage1.model import Stage1Model
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def resolve_subjects(splits: dict, fold: int):
+def resolve_subjects(splits: dict, fold: int, oof: bool = False):
     """EYEDIAP: 4-fold CV (last train subject -> early-stop val).
-    EVE: official train/val/test (no fold surgery)."""
+    EVE: official train/val/test; with oof=True, the train-pool 4-fold OOF."""
     if "folds" in splits:
         f = splits["folds"][fold]
+        train, test = f["train_subjects"], f["test_subjects"]
+        return train[:-1], [train[-1]], test
+    if oof:
+        f = splits["oof_folds"][fold]
         train, test = f["train_subjects"], f["test_subjects"]
         return train[:-1], [train[-1]], test
     return splits["splits"]["train"], splits["splits"]["val"], splits["splits"]["test"]
@@ -39,13 +43,15 @@ def main():
     ap.add_argument("--run-dir", default=None)
     ap.add_argument("--subjects-frac", type=float, default=1.0,
                     help="use a prefix subset of train subjects (EVE 20%% quick pass)")
+    ap.add_argument("--oof", action="store_true",
+                    help="EVE: train the train-pool OOF fold model (use with --fold k)")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text())
     torch.manual_seed(args.seed)
 
     splits = json.loads((ROOT / "splits" / f"{cfg['dataset']['name']}_splits.json").read_text())
-    train_subj, val_subj, test_subj = resolve_subjects(splits, args.fold)
+    train_subj, val_subj, test_subj = resolve_subjects(splits, args.fold, args.oof)
     if args.subjects_frac < 1.0:
         train_subj = train_subj[: max(1, math.ceil(len(train_subj) * args.subjects_frac))]
 
@@ -61,7 +67,8 @@ def main():
           f"val {val_subj} / {len(val_ds)} frames, test (held out) {test_subj}")
 
     tcfg = cfg["train"]
-    run_dir = Path(args.run_dir or cfg["run_dir"]) / f"fold{args.fold}" / f"seed{args.seed}"
+    run_dir = Path(args.run_dir or cfg["run_dir"]) / \
+        (f"oof{args.fold}" if args.oof else f"fold{args.fold}") / f"seed{args.seed}"
     cfg["run_dir"] = str(run_dir)
     (run_dir).mkdir(parents=True, exist_ok=True)
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg))

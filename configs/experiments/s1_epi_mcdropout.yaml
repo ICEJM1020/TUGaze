@@ -23,4 +23,4 @@ train:
   amp: true
   num_workers: 8
   cov_warmup_epochs: 1
-run_dir: runs/s1_epi_stride10
+run_dir: runs/s1_epi

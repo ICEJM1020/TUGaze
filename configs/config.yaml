@@ -30,3 +30,4 @@ run:
 hydra:
   run:
     dir: ${run.root}/${run.exp_id}/${now:%Y%m%d_%H%M%S}
+

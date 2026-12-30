@@ -19,4 +19,4 @@ train:
   amp: true
   num_workers: 8
   cov_warmup_epochs: 1   # freeze cov branch 1 epoch; best.pt never saved during warmup
-run_dir: runs/s1_gauss_stride10
+run_dir: runs/s1_gauss

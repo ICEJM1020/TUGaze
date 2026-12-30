@@ -19,7 +19,7 @@ import numpy as np
 
 def pool(d: str) -> dict:
     merged = {}
-    for e in sorted(Path(d).glob("eval_fold*.json")):
+    for e in sorted(x for x in Path(d).glob("eval_fold*.json") if "degraded" not in x.name):
         for s, m in json.loads(e.read_text())["per_subject"].items():
             merged[s] = m
     return merged
@@ -33,7 +33,7 @@ def pooled_mean(subjects: dict, key: str) -> float:
 def pooled_regime_var(run_dir: str, regime: str) -> float:
     """Mean tr(Sigma) over all frames of a regime, pooled across folds."""
     tot_v, tot_n = 0.0, 0
-    for e in sorted(Path(run_dir).glob("eval_fold*.json")):
+    for e in sorted(x for x in Path(run_dir).glob("eval_fold*.json") if "degraded" not in x.name):
         m = json.loads(e.read_text())["per_regime"].get(regime)
         if m and "var_mean" in m:
             tot_v += m["var_mean"] * m["n"]; tot_n += m["n"]
